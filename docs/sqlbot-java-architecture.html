@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQLBot Java 改造架构文档</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --ink:#172033; --muted:#5f6b7a; --line:#dce4ef; --brand:#1f6feb; --brand-soft:#eaf2ff; --green:#13795b; --orange:#a15c00; --red:#b42318; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.65 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+    .wrap { width:min(1180px,calc(100% - 32px)); margin:0 auto; }
+    header { padding:56px 0 34px; background:linear-gradient(135deg,#102a56,#1f6feb); color:#fff; }
+    header h1 { margin:0 0 8px; font-size:clamp(28px,5vw,46px); letter-spacing:-.02em; }
+    header p { margin:0; color:#dbeafe; max-width:850px; }
+    .meta { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+    .pill { padding:5px 11px; border:1px solid rgba(255,255,255,.3); border-radius:999px; color:#eef6ff; font-size:13px; }
+    main { padding:30px 0 60px; }
+    section { margin:0 0 24px; padding:26px; background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 24px rgba(16,42,86,.05); }
+    h2 { margin:0 0 15px; font-size:25px; }
+    h3 { margin:24px 0 9px; font-size:19px; }
+    h4 { margin:16px 0 6px; font-size:16px; }
+    p { margin:8px 0; }
+    .muted { color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    .card { padding:16px; border:1px solid var(--line); border-radius:12px; background:#fbfdff; }
+    .card strong { display:block; margin-bottom:4px; }
+    .flow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:18px; background:#f7faff; border:1px solid #cfe0ff; border-radius:12px; }
+    .node { padding:9px 13px; border-radius:9px; background:#fff; border:1px solid #a9c8ff; font-weight:650; }
+    .arrow { color:var(--brand); font-size:22px; }
+    .layer { margin:12px 0; padding:14px; border-left:4px solid var(--brand); background:var(--brand-soft); border-radius:8px; }
+    .layer.green { border-left-color:var(--green); background:#edf9f4; }
+    .layer.orange { border-left-color:var(--orange); background:#fff7e8; }
+    table { width:100%; border-collapse:collapse; margin:12px 0; }
+    th,td { text-align:left; padding:10px 11px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { background:#f5f8fc; font-weight:700; }
+    code,pre { font-family:"Cascadia Code",Consolas,monospace; }
+    code { padding:2px 5px; background:#eef2f7; border-radius:4px; font-size:.92em; }
+    pre { overflow:auto; padding:16px; background:#111827; color:#e5edf8; border-radius:10px; line-height:1.5; }
+    ul { margin:8px 0 8px 22px; padding:0; }
+    .ok { color:var(--green); font-weight:700; }
+    .stop { color:var(--red); font-weight:700; }
+    footer { padding:22px 0 38px; text-align:center; color:var(--muted); font-size:13px; }
+    @media (max-width:700px) { section { padding:19px; } th,td { padding:8px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>SQLBot Java 改造架构文档</h1>
+      <p>将现有 Python/FastAPI 后端迁移为 Java 模块化单体。AgentScope Harness 负责 Agent 运行时，SQLBot Java 负责身份、权限、SQL 安全、查询执行和业务事实。</p>
+      <div class="meta"><span class="pill">JDK 21</span><span class="pill">Spring Boot</span><span class="pill">AgentScope Harness</span><span class="pill">MyBatis-Plus</span><span class="pill">PostgreSQL + pgvector</span><span class="pill">2026-12-25</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section>
+      <h2>1. 项目目标和改造边界</h2>
+      <div class="grid">
+        <div class="card"><strong>后端迁移</strong><span class="muted">用 Java 重写 FastAPI 后端，先保持模块化单体。</span></div>
+        <div class="card"><strong>接口兼容</strong><span class="muted">保留现有 `/api/v1`、MCP、助手和嵌入接口。</span></div>
+        <div class="card"><strong>安全等价</strong><span class="muted">工作空间、数据源、行权限、列权限和 SQL 安全不能弱化。</span></div>
+        <div class="card"><strong>运行能力</strong><span class="muted">支持 Harness Session、Memory、长任务、事件流和恢复。</span></div>
+      </div>
+      <p class="muted">第一阶段只替换后端运行时，不立即重做 Vue 前端，也不把安全责任交给通用 Agent。</p>
+    </section>
+
+    <section>
+      <h2>2. 当前架构分析</h2>
+      <div class="grid">
+        <div class="card"><strong>FastAPI 主服务</strong><span class="muted">提供页面 API、认证、问数、数据源、仪表板和系统管理。</span></div>
+        <div class="card"><strong>MCP 服务</strong><span class="muted">独立端口暴露 MCP 工具，但复用问数核心。</span></div>
+        <div class="card"><strong>LLMService</strong><span class="muted">集中编排问题补全、RAG、数据源选择、SQL、图表和分析。</span></div>
+        <div class="card"><strong>数据层</strong><span class="muted">PostgreSQL/pgvector 保存业务和向量，多数据库连接层执行外部查询。</span></div>
+        <div class="card"><strong>前端</strong><span class="muted">Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。</span></div>
+        <div class="card"><strong>图表服务</strong><span class="muted">Node.js G2 SSR 将图表配置渲染为 PNG。</span></div>
+      </div>
+      <p class="muted">商业扩展由 xpack 运行时提供。Java 重写需要通过公开契约重新实现，或在迁移期保留独立适配服务。</p>
+    </section>
+
+    <section>
+      <h2>3. Java 目标架构</h2>
+      <div class="flow"><span class="node">Vue / MCP / Assistant</span><span class="arrow">→</span><span class="node">Java API</span><span class="arrow">→</span><span class="node">认证与工作空间</span><span class="arrow">→</span><span class="node">QuestionWorkflow</span><span class="arrow">→</span><span class="node">AgentScope Harness</span><span class="arrow">→</span><span class="node">SQL 安全网关</span><span class="arrow">→</span><span class="node">Query Gateway</span><span class="arrow">→</span><span class="node">外部数据库</span></div>
+      <div class="layer"><strong>Agent 运行层：</strong>Harness 管理模型调用、Session、Memory、工具调用、长任务、子 Agent 和事件流。</div>
+      <div class="layer green"><strong>业务控制层：</strong>QuestionWorkflow 显式控制问数步骤，SQLBot 维护业务状态、权限和审计。</div>
+      <div class="layer orange"><strong>安全边界：</strong>任何模型生成的 SQL 必须通过 SQL AST 校验、授权表字段检查和行权限改写后才能执行。</div>
+    </section>
+
+    <section>
+      <h2>4. 模块划分</h2>
+      <table><thead><tr><th>模块</th><th>职责</th></tr></thead><tbody>
+        <tr><td><code>sqlbot-api</code></td><td>REST、SSE、请求校验和错误响应。</td></tr>
+        <tr><td><code>sqlbot-auth</code></td><td>JWT、API Key、MCP/助手 Token 和请求身份。</td></tr>
+        <tr><td><code>sqlbot-workspace</code></td><td>工作空间、成员、角色和资源隔离。</td></tr>
+        <tr><td><code>sqlbot-datasource</code></td><td>数据源 CRUD、配置加密和连接配置。</td></tr>
+        <tr><td><code>sqlbot-metadata</code></td><td>表、字段、关系、样例数据和同步。</td></tr>
+        <tr><td><code>sqlbot-permission</code></td><td>数据源、表、列、行和助手权限。</td></tr>
+        <tr><td><code>sqlbot-knowledge</code></td><td>术语、SQL 示例、Embedding 和召回。</td></tr>
+        <tr><td><code>sqlbot-question</code></td><td>确定性的问数工作流和上下文。</td></tr>
+        <tr><td><code>sqlbot-agent</code></td><td>AgentScope Harness 适配层，不向业务暴露框架细节。</td></tr>
+        <tr><td><code>sqlbot-sql</code></td><td>SQL 解析、白名单、危险语句检查和行权限改写。</td></tr>
+        <tr><td><code>sqlbot-query</code></td><td>JDBC、HikariCP、超时、取消和结果格式化。</td></tr>
+        <tr><td><code>sqlbot-chat</code></td><td>Chat、ChatRecord、ChatLog 和历史记录。</td></tr>
+        <tr><td><code>sqlbot-dashboard</code></td><td>仪表板和图表快照。</td></tr>
+        <tr><td><code>sqlbot-assistant</code></td><td>普通助手、高级助手和页面嵌入。</td></tr>
+        <tr><td><code>sqlbot-mcp</code></td><td>MCP Token、会话和问数工具。</td></tr>
+        <tr><td><code>sqlbot-audit</code></td><td>业务审计、模型调用和工具调用记录。</td></tr>
+        <tr><td><code>sqlbot-storage</code></td><td>MyBatis-Plus、Flyway、文件和状态存储。</td></tr>
+      </tbody></table>
+    </section>
+
+    <section>
+      <h2>5. Harness 边界</h2>
+      <div class="grid">
+        <div class="card"><h3 class="ok">可以交给 Harness</h3><ul><li>模型调用</li><li>Agent Session</li><li>Memory</li><li>长任务和恢复</li><li>子 Agent</li><li>Tool Calling</li><li>流式事件</li><li>暂停和恢复</li><li>Agent 级重试</li></ul></div>
+        <div class="card"><h3 class="stop">不能交给 Harness</h3><ul><li>Token 身份认证</li><li>工作空间成员判断</li><li>数据源授权</li><li>表和字段权限</li><li>行权限改写</li><li>SQL AST 安全检查</li><li>数据库凭据管理</li><li>最终 SQL 执行决定</li><li>ChatRecord 业务持久化</li><li>MCP/助手入口认证</li><li>最终审计记录</li></ul></div>
+      </div>
+      <p>Harness 的 Tool Permission 是辅助防线；SQLBot 的域权限、SQL 安全和数据库网关是最终防线。</p>
+    </section>
+
+    <section>
+      <h2>6. 问数工作流</h2>
+      <div class="flow"><span class="node">认证</span><span class="arrow">→</span><span class="node">RuntimeContext</span><span class="arrow">→</span><span class="node">Harness Session</span><span class="arrow">→</span><span class="node">问题补全</span><span class="arrow">→</span><span class="node">知识召回</span><span class="arrow">→</span><span class="node">数据源选择</span><span class="arrow">→</span><span class="node">表选择</span><span class="arrow">→</span><span class="node">SQL生成</span><span class="arrow">→</span><span class="node">AST校验</span><span class="arrow">→</span><span class="node">行权限改写</span><span class="arrow">→</span><span class="node">查询执行</span><span class="arrow">→</span><span class="node">图表/分析</span><span class="arrow">→</span><span class="node">ChatRecord + SSE</span></div>
+      <p>专用 Agent 只负责结构化建议：问题补全、关键词、SQL、图表配置、分析和推荐问题。最终数据源、表、SQL 和执行权限由 SQLBot 决定。</p>
+    </section>
+
+    <section>
+      <h2>7. 核心接口设计</h2>
+      <pre><code>interface AgentRuntime {
+    AgentSession createSession(RuntimeContext context);
+    Flux&lt;AgentEvent&gt; execute(AgentSession session, AgentTask task);
+    void pause(AgentSession session);
+    void resume(AgentSession session);
+}</code></pre>
+      <pre><code>interface QuestionWorkflow {
+    Flux&lt;QuestionEvent&gt; execute(QuestionRequest request);
+}</code></pre>
+      <pre><code>interface SqlSecurityService {
+    ValidatedSql validate(String sql, SqlExecutionContext context);
+}</code></pre>
+      <pre><code>interface QueryGateway {
+    QueryResult execute(ValidatedSql sql);
+}</code></pre>
+    </section>
+
+    <section>
+      <h2>8. 数据模型和状态边界</h2>
+      <div class="grid"><div class="card"><strong>SQLBot 业务状态</strong><code>Chat</code>、<code>ChatRecord</code>、<code>ChatLog</code>、<code>Workspace</code>、<code>Datasource</code>、<code>Permission</code></div><div class="card"><strong>Harness Agent 状态</strong><code>AgentSession</code>、<code>AgentState</code>、<code>AgentEvent</code>、<code>Memory</code></div></div>
+      <p>两类状态通过 <code>workspaceId</code>、<code>userId</code>、<code>chatId</code> 和 <code>recordId</code> 关联，但不互相替代。数据库密码和原始 Token 禁止进入 Harness Memory。</p>
+    </section>
+
+    <section>
+      <h2>9. 安全设计</h2>
+      <ul><li>所有 Agent Tool 必须接收并校验 <code>RuntimeContext</code>。</li><li>Agent 只能从 SQLBot 已授权的数据源和表集合中选择。</li><li>数据库网关只接受 <code>ValidatedSql</code>，不接受普通模型文本。</li><li>执行前完成表、字段、行权限、危险语句、分页和行数限制校验。</li><li>数据库凭据只存在凭据管理和连接池，不进入 Prompt、Memory 或事件流。</li><li>Harness 事件可作为审计输入，SQLBot 负责最终审计记录。</li></ul>
+    </section>
+
+    <section>
+      <h2>10. 迁移和部署策略</h2>
+      <ol><li>先实现 Java API 兼容层。</li><li>Python 和 Java 后端并行验证。</li><li>按认证、数据源、问数、权限和集成领域逐步迁移。</li><li>保留 Python 回退能力。</li><li>验证 API、SSE、SQL、查询结果和权限边界后切换前端与外部调用方。</li><li>初期以模块化单体部署，Harness 状态使用 PostgreSQL，按负载再评估 Redis。</li></ol>
+      <p class="muted">建议先用 JSqlParser 完成 SQL 安全链路；当数据库方言和关系代数需求扩大时再评估 Apache Calcite。</p>
+    </section>
+  </main>
+  <footer>SQLBot Java 改造规划 · 架构文档</footer>
+</body>
+</html>

@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: sqlbot-java
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/sqlbot}
+    username: ${SPRING_DATASOURCE_USERNAME:sqlbot}
+    password: ${SPRING_DATASOURCE_PASSWORD:sqlbot}
+  flyway:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+sqlbot:
+  mvp:
+    dev-key: ${SQLBOT_MVP_DEV_KEY:}
+  siliconflow:
+    base-url: ${SILICONFLOW_BASE_URL:https://api.siliconflow.cn/v1}
+    api-key: ${SILICONFLOW_API_KEY:}
+    model: ${SILICONFLOW_MODEL:deepseek-ai/DeepSeek-V3}
+    temperature: ${SILICONFLOW_TEMPERATURE:0.2}
+    max-tokens: ${SILICONFLOW_MAX_TOKENS:2048}

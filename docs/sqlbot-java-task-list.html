@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQLBot Java 改造任务清单</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --ink:#172033; --muted:#5f6b7a; --line:#dce4ef; --brand:#1f6feb; --soft:#eaf2ff; --green:#13795b; --orange:#a15c00; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+    .wrap { width:min(1240px,calc(100% - 32px)); margin:0 auto; }
+    header { padding:48px 0 32px; background:linear-gradient(135deg,#102a56,#1f6feb); color:#fff; }
+    h1 { margin:0 0 8px; font-size:clamp(28px,5vw,44px); }
+    header p { margin:0; color:#dbeafe; }
+    .meta { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+    .pill { padding:4px 10px; border:1px solid rgba(255,255,255,.3); border-radius:999px; font-size:13px; }
+    main { padding:28px 0 60px; }
+    section { margin-bottom:22px; padding:22px; background:var(--card); border:1px solid var(--line); border-radius:15px; box-shadow:0 8px 24px rgba(16,42,86,.05); }
+    h2 { margin:0 0 12px; font-size:23px; }
+    h3 { margin:0; font-size:18px; }
+    .stage-head { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+    .stage-tag { padding:4px 10px; border-radius:999px; background:var(--soft); color:#1559b4; font-size:13px; font-weight:700; white-space:nowrap; }
+    .stage-note { color:var(--muted); margin:4px 0 14px; }
+    .task { display:grid; grid-template-columns:32px 78px minmax(170px,1fr) 1.7fr 1.7fr; gap:12px; align-items:start; padding:14px 0; border-top:1px solid var(--line); }
+    .task input { width:18px; height:18px; margin-top:3px; accent-color:var(--green); }
+    .task-id { color:var(--brand); font-family:Consolas,monospace; font-weight:700; }
+    .task-name { font-weight:700; }
+    .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .risk { color:var(--orange); }
+    .accept { color:#245b45; }
+    .legend { display:flex; flex-wrap:wrap; gap:15px; color:var(--muted); font-size:13px; }
+    ul { margin:5px 0 0 18px; padding:0; }
+    .criteria { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+    .criteria div { padding:12px; background:#f8fbff; border:1px solid var(--line); border-radius:10px; }
+    footer { padding:20px 0 36px; text-align:center; color:var(--muted); font-size:13px; }
+    @media (max-width:900px) { .task { grid-template-columns:32px 70px 1fr; } .task > div:nth-child(4), .task > div:nth-child(5) { grid-column:3; } }
+    @media (max-width:560px) { .wrap { width:min(100% - 20px,1240px); } section { padding:16px; } }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><h1>SQLBot Java 改造任务清单</h1><p>按阶段推进 Java 后端重写、AgentScope Harness 集成、问数能力迁移和兼容性切换。</p><div class="meta"><span class="pill">JDK 21</span><span class="pill">Spring Boot</span><span class="pill">AgentScope Harness</span><span class="pill">MyBatis-Plus</span><span class="pill">任务状态可勾选</span></div></div></header>
+  <main class="wrap">
+    <section><h2>使用说明</h2><p>每个任务包含编号、目标、前置依赖、交付物、验收条件和风险。复选框是浏览器本地状态，不会自动写回仓库。</p><div class="legend"><span>□ 未完成</span><span>☑ 已完成</span><span>蓝色标签：阶段</span><span class="risk">橙色文字：风险</span></div></section>
+
+    <section><div class="stage-head"><h2>P0 · 技术验证</h2><span class="stage-tag">基础能力</span></div><p class="stage-note">先确认 AgentScope Harness、模型、事件流和持久化能力，避免在基础能力未验证前开始业务迁移。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P0-01</div><div class="task-name">验证 JDK 21 与 AgentScope Harness</div><div><span class="label">依赖</span><br>无。<br><span class="label">交付物</span><br>可运行的最小 Maven 工程。</div><div class="accept"><span class="label">验收</span><br>应用启动成功，Harness Agent 可以创建和关闭。<br><span class="risk">风险：版本 API 变化。</span></div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P0-02</div><div class="task-name">验证模型接入</div><div><span class="label">依赖</span><br>P0-01。<br><span class="label">交付物</span><br>OpenAI-compatible 与 DashScope/Qwen 配置样例。</div><div class="accept"><span class="label">验收</span><br>模型调用、流式响应、Token 使用量可读取。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P0-03</div><div class="task-name">验证结构化输出和 Tool Calling</div><div><span class="label">依赖</span><br>P0-02。<br><span class="label">交付物</span><br>结构化 SQL 结果 DTO 和只读工具样例。</div><div class="accept"><span class="label">验收</span><br>模型输出可映射到 Java 类型；工具参数可审计。<br><span class="risk">风险：不同模型对 JSON Schema 支持不同。</span></div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P0-04</div><div class="task-name">验证 Session、Memory、暂停和恢复</div><div><span class="label">依赖</span><br>P0-01。<br><span class="label">交付物</span><br>PostgreSQL 状态存储验证报告。</div><div class="accept"><span class="label">验收</span><br>任务中断后可以恢复，跨进程可以读取状态。<br><span class="risk">风险：Harness 状态与 ChatRecord 重复。</span></div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P1 · Java 工程骨架</h2><span class="stage-tag">基础设施</span></div><p class="stage-note">建立可持续开发的 Spring Boot 模块和数据库基础。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P1-01</div><div class="task-name">创建 Spring Boot 多模块工程</div><div><span class="label">依赖</span><br>P0 完成。<br><span class="label">交付物</span><br>模块目录、父 POM、统一版本管理。</div><div class="accept"><span class="label">验收</span><br>所有模块可以编译，依赖边界清晰。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P1-02</div><div class="task-name">接入 PostgreSQL、MyBatis-Plus 和 Flyway</div><div><span class="label">依赖</span><br>P1-01。<br><span class="label">交付物</span><br>连接配置、迁移目录、基础 Mapper。</div><div class="accept"><span class="label">验收</span><br>应用可以连接数据库并执行迁移。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P1-03</div><div class="task-name">统一日志、异常和配置</div><div><span class="label">依赖</span><br>P1-01。<br><span class="label">交付物</span><br>配置类、错误响应、请求 ID 和结构化日志。</div><div class="accept"><span class="label">验收</span><br>异常响应格式统一，敏感配置不出现在日志中。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P1-04</div><div class="task-name">建立单元、集成和 CI 骨架</div><div><span class="label">依赖</span><br>P1-01。<br><span class="label">交付物</span><br>测试基类、PostgreSQL 测试配置、CI 构建任务。</div><div class="accept"><span class="label">验收</span><br>空工程在 CI 中完成编译和基础测试。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P2 · 认证和工作空间</h2><span class="stage-tag">安全基础</span></div><p class="stage-note">先建立所有后续数据访问都依赖的身份和租户边界。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P2-01</div><div class="task-name">迁移用户、工作空间和成员关系</div><div><span class="label">依赖</span><br>P1-02。<br><span class="label">交付物</span><br>实体、Mapper、Service、Flyway 迁移。</div><div class="accept"><span class="label">验收</span><br>用户只能访问所属工作空间资源。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P2-02</div><div class="task-name">实现 JWT、API Key 和请求上下文</div><div><span class="label">依赖</span><br>P2-01。<br><span class="label">交付物</span><br>认证过滤器、RuntimeContext 和错误响应。</div><div class="accept"><span class="label">验收</span><br>无效、过期和跨工作空间 Token 被拒绝。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P2-03</div><div class="task-name">建立基础角色和访问审计</div><div><span class="label">依赖</span><br>P2-01、P2-02。<br><span class="label">交付物</span><br>角色校验和审计事件。</div><div class="accept"><span class="label">验收</span><br>关键资源访问可追溯到用户、工作空间和请求。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P3 · 数据源和元数据</h2><span class="stage-tag">数据访问</span></div><p class="stage-note">建立安全的连接池、元数据同步和数据源抽象。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P3-01</div><div class="task-name">数据源 CRUD 和配置加密</div><div><span class="label">依赖</span><br>P2 完成。<br><span class="label">交付物</span><br>数据源实体、加密服务和配置接口。</div><div class="accept"><span class="label">验收</span><br>凭据加密存储，API 和日志不泄露密码。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P3-02</div><div class="task-name">JDBC 连接池和数据库适配</div><div><span class="label">依赖</span><br>P3-01。<br><span class="label">交付物</span><br>HikariCP、连接工厂和超时策略。</div><div class="accept"><span class="label">验收</span><br>优先支持 PostgreSQL、MySQL、SQL Server、Oracle 和 ClickHouse。<br><span class="risk">风险：方言和驱动差异。</span></div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P3-03</div><div class="task-name">表、字段、关系和样例数据同步</div><div><span class="label">依赖</span><br>P3-02。<br><span class="label">交付物</span><br>元数据同步任务和状态记录。</div><div class="accept"><span class="label">验收</span><br>同步结果与 Python 版本一致，失败可重试。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P4 · Harness 集成</h2><span class="stage-tag">Agent 运行时</span></div><p class="stage-note">把 AgentScope Harness 封装在内部适配层，避免业务模块直接依赖框架 API。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P4-01</div><div class="task-name">实现 AgentRuntime 适配层</div><div><span class="label">依赖</span><br>P0、P1。<br><span class="label">交付物</span><br>Session、AgentTask、AgentEvent 适配接口。</div><div class="accept"><span class="label">验收</span><br>业务代码只依赖 SQLBot 接口，不直接创建 Harness 对象。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P4-02</div><div class="task-name">配置 Memory、事件转发和模型适配</div><div><span class="label">依赖</span><br>P4-01。<br><span class="label">交付物</span><br>脱敏 Memory、模型工厂和 SSE 事件映射。</div><div class="accept"><span class="label">验收</span><br>原始 Token、数据库密码和未授权元数据不会进入 Memory。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P4-03</div><div class="task-name">注册受控工具</div><div><span class="label">依赖</span><br>P2、P3、P4-01。<br><span class="label">交付物</span><br>只读检索工具和受保护查询工具。</div><div class="accept"><span class="label">验收</span><br>每个工具都校验 RuntimeContext；查询工具只接受 ValidatedSql。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P5 · 最小问数闭环</h2><span class="stage-tag">MVP</span></div><p class="stage-note">先完成固定数据源和固定表的端到端问数，验证 Harness、SQL 安全和前端兼容。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P5-01</div><div class="task-name">实现 Chat 和问题接口</div><div><span class="label">依赖</span><br>P2、P4。<br><span class="label">交付物</span><br>兼容 `/chat/start` 和 `/chat/question` 的 API。</div><div class="accept"><span class="label">验收</span><br>现有前端可以创建会话并提交问题。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P5-02</div><div class="task-name">SQL Agent、SQL 解析和安全检查</div><div><span class="label">依赖</span><br>P3、P4、P5-01。<br><span class="label">交付物</span><br>SQL 结构化输出、JSqlParser 和安全网关。</div><div class="accept"><span class="label">验收</span><br>危险语句、未授权表和多语句均被拒绝。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P5-03</div><div class="task-name">查询执行、SSE 和 ChatRecord</div><div><span class="label">依赖</span><br>P5-02。<br><span class="label">交付物</span><br>QueryGateway、SSE 事件和记录持久化。</div><div class="accept"><span class="label">验收</span><br>查询结果、错误、Token 用量和最终事件与前端契约兼容。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P6 · 完整问数能力</h2><span class="stage-tag">功能迁移</span></div><p class="stage-note">在最小闭环稳定后，迁移 RAG、表筛选、图表、分析和推荐问题。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P6-01</div><div class="task-name">问题补全、关键词和知识召回</div><div><span class="label">依赖</span><br>P5。<br><span class="label">交付物</span><br>术语、SQL 示例、Embedding 和召回服务。</div><div class="accept"><span class="label">验收</span><br>作用域、阈值、候选数量和降级行为与原系统一致。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P6-02</div><div class="task-name">数据源、表、关系和样例数据选择</div><div><span class="label">依赖</span><br>P3、P6-01。<br><span class="label">交付物</span><br>授权候选筛选、向量预筛选和关系补全。</div><div class="accept"><span class="label">验收</span><br>向量失败时不错误丢弃授权候选，权限边界不扩大。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P6-03</div><div class="task-name">图表、分析、推荐问题和重新生成</div><div><span class="label">依赖</span><br>P5、P6-01。<br><span class="label">交付物</span><br>专用 Agent、结果 DTO 和 SSE 事件。</div><div class="accept"><span class="label">验收</span><br>图表配置可被前端渲染，分析只能基于已执行结果。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P7 · 权限和安全增强</h2><span class="stage-tag">安全验收</span></div><p class="stage-note">把 Python 版本的安全行为迁移为可测试、可审计的 Java 安全网关。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P7-01</div><div class="task-name">数据源、表、列和行权限</div><div><span class="label">依赖</span><br>P2、P3、P5。<br><span class="label">交付物</span><br>权限服务、策略模型和 SQL 改写器。</div><div class="accept"><span class="label">验收</span><br>跨工作空间、未授权列和未授权行全部被阻断。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P7-02</div><div class="task-name">查询限制、元数据限制和脱敏</div><div><span class="label">依赖</span><br>P7-01。<br><span class="label">交付物</span><br>超时、分页、最大行数和敏感字段策略。</div><div class="accept"><span class="label">验收</span><br>策略在所有入口生效，包括页面、MCP 和助手。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P7-03</div><div class="task-name">SQL 与 Tool 审计</div><div><span class="label">依赖</span><br>P4、P5、P7-01。<br><span class="label">交付物</span><br>模型、工具、SQL 和权限决策审计记录。</div><div class="accept"><span class="label">验收</span><br>可以从请求追溯到模型调用、工具参数和最终 SQL。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P8 · MCP、助手和嵌入</h2><span class="stage-tag">外部集成</span></div><p class="stage-note">迁移外部系统入口，并确保所有入口共享相同的身份和权限边界。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P8-01</div><div class="task-name">MCP Token、会话和问数</div><div><span class="label">依赖</span><br>P2、P5、P7。<br><span class="label">交付物</span><br>MCP API 和事件适配。</div><div class="accept"><span class="label">验收</span><br>MCP 与页面问数使用同一权限和 SQL 安全链路。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P8-02</div><div class="task-name">普通助手、高级助手和页面嵌入</div><div><span class="label">依赖</span><br>P2、P7。<br><span class="label">交付物</span><br>Assistant Token、域名白名单和证书处理。</div><div class="accept"><span class="label">验收</span><br>未授权宿主 origin 和无效证书被拒绝。</div></div>
+    </section>
+
+    <section><div class="stage-head"><h2>P9 · 兼容性和切换</h2><span class="stage-tag">上线</span></div><p class="stage-note">通过双后端对比和灰度切换，降低迁移风险。</p>
+      <div class="task"><input type="checkbox"><div class="task-id">P9-01</div><div class="task-name">Python/Java API 和 SSE 对比</div><div><span class="label">依赖</span><br>P5、P8。<br><span class="label">交付物</span><br>兼容性对比报告。</div><div class="accept"><span class="label">验收</span><br>路径、字段、事件类型、错误码和结束语义一致。</div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P9-02</div><div class="task-name">SQL、查询结果和权限边界对比</div><div><span class="label">依赖</span><br>P7、P9-01。<br><span class="label">交付物</span><br>基线问题集和差异报告。</div><div class="accept"><span class="label">验收</span><br>授权结果、拒绝结果和行权限结果一致。<br><span class="risk">风险：模型非确定性导致 SQL 文本不同。</span></div></div>
+      <div class="task"><input type="checkbox"><div class="task-id">P9-03</div><div class="task-name">灰度切换、回退和最终切换</div><div><span class="label">依赖</span><br>P9-01、P9-02。<br><span class="label">交付物</span><br>路由开关、监控、回退手册。</div><div class="accept"><span class="label">验收</span><br>可以按工作空间或请求比例切换，并在失败时回退 Python。</div></div>
+    </section>
+
+    <section><h2>统一验收标准</h2><div class="criteria"><div><strong>API 兼容</strong><br>路径、请求、响应和错误码兼容。</div><div><strong>SQL 安全</strong><br>危险 SQL、未授权表字段和越权行全部阻断。</div><div><strong>工作空间隔离</strong><br>用户不能读取其他工作空间资源。</div><div><strong>流式响应</strong><br>SSE 事件有序、可结束、可报告错误。</div><div><strong>Harness 恢复</strong><br>长任务中断后可以恢复且不重复写业务记录。</div><div><strong>多数据库</strong><br>目标数据库连接、超时和查询结果稳定。</div><div><strong>RAG 召回</strong><br>术语、SQL 示例、表和数据源召回可验证。</div><div><strong>一致性</strong><br>Python/Java 关键场景结果和权限边界一致。</div><div><strong>并发和超时</strong><br>模型、数据库和 SSE 资源可控释放。</div></div></section>
+  </main>
+  <footer>SQLBot Java 改造规划 · 任务清单</footer>
+</body>
+</html>

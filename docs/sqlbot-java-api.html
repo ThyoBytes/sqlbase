@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLBot Java 接口文档</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#5f6b7a;--line:#dce4ef;--blue:#1f6feb;--soft:#eaf2ff;--red:#b42318}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}.wrap{width:min(1180px,calc(100% - 32px));margin:auto}header{padding:48px 0 30px;background:linear-gradient(135deg,#102a56,#1f6feb);color:#fff}h1{margin:0 0 8px;font-size:clamp(28px,5vw,44px)}header p{margin:0;color:#dbeafe}.meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}.pill{border:1px solid #ffffff4d;border-radius:999px;padding:4px 10px;font-size:13px}main{padding:28px 0 60px}section{margin-bottom:22px;padding:23px;background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:0 8px 24px #102a5610}h2{margin:0 0 12px;font-size:23px}h3{margin:20px 0 7px;font-size:18px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:#f5f8fc}code{background:#eef2f7;border-radius:4px;padding:2px 5px}pre{overflow:auto;background:#111827;color:#e5edf8;border-radius:10px;padding:15px;line-height:1.5}.note{border-left:4px solid var(--blue);background:var(--soft);padding:12px 14px;border-radius:8px}.danger{border-left-color:var(--red);background:#fff1f0}ul{margin:7px 0 7px 21px}footer{text-align:center;color:var(--muted);padding:20px 0 35px;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>SQLBot Java 接口文档</h1><p>第一批最小复刻接口和后续兼容接口的约定。后端使用 Spring Boot、AgentScope Harness 和硅基流动 OpenAI-compatible API。</p><div class="meta"><span class="pill">Base path: /api/v1</span><span class="pill">SSE</span><span class="pill">SiliconFlow</span><span class="pill">DeepSeek</span><span class="pill">版本：MVP-1</span></div></div></header>
+<main class="wrap">
+<section><h2>1. 接口分层</h2><table><thead><tr><th>层</th><th>职责</th><th>实现规则</th></tr></thead><tbody><tr><td>API</td><td>HTTP、参数和响应协议</td><td>兼容现有 Vue 前端，流式问数使用 SSE。</td></tr><tr><td>Workflow</td><td>问题补全、Agent 调用和结果编排</td><td>显式按步骤执行，不让 Agent 绕过安全流程。</td></tr><tr><td>Agent Runtime</td><td>Harness Session、Memory、模型调用和事件</td><td>通过适配接口隔离 AgentScope API。</td></tr><tr><td>Security</td><td>身份、工作空间、SQL 和查询策略</td><td>最终授权由 SQLBot 负责。</td></tr></tbody></table></section>
+<section><h2>2. MVP 问数接口</h2><h3>POST <code>/api/v1/chat/question</code></h3><p>提交自然语言问题，服务通过 AgentScope Harness 接收模型增量事件并以 SSE 返回。MVP 使用开发密钥保护临时运行上下文；这些数字头不是生产身份认证，完整 JWT 和成员关系校验在后续批次接入。</p><pre><code>X-SQLBOT-MVP-KEY: configured-dev-key
+X-SQLBOT-USER-ID: 1
+X-SQLBOT-WORKSPACE-ID: 1
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "chatId": "demo-chat",
+  "question": "查询销售额最高的 10 个商品",
+  "datasourceId": 1,
+  "stream": true
+}</code></pre><h4>事件格式</h4><pre><code>event: thinking
+data: {"type":"thinking","content":"正在理解问题"}
+
+event: answer
+data: {"type":"answer","content":"..."}
+
+event: finished
+data: {"type":"finished","content":""}
+</code></pre><div class="note">第一批只实现模型文本流和标准结束事件；SQL 解析、真实数据源和 ChatRecord 在后续批次接入。</div></section>
+<section><h2>3. Harness 适配接口</h2><p>当前实现已经调用 <code>HarnessAgent.streamEvents</code>，并关闭 Shell、Web、文件系统和子 Agent 工具。当前每个请求按 workspace/user/chat/requestId 创建隔离 Agent 并在结束时关闭；Session 持久化、恢复和业务工具注册仍按阶段清单推进。</p><pre><code>public interface AgentRuntime {
+    AgentSession createSession(RuntimeContext context);
+    Flux&lt;AgentEvent&gt; execute(AgentSession session, AgentTask task);
+    void pause(AgentSession session);
+    void resume(AgentSession session);
+}</code></pre><table><thead><tr><th>类型</th><th>字段</th><th>说明</th></tr></thead><tbody><tr><td><code>RuntimeContext</code></td><td>requestId, userId, workspaceId, chatId, datasourceId</td><td>每次请求的身份、租户和数据源上下文；MVP 身份由开发密钥保护，非生产认证。</td></tr><tr><td><code>AgentTask</code></td><td>taskType, input, outputSchema</td><td>问题补全、SQL 生成或分析任务。</td></tr><tr><td><code>AgentEvent</code></td><td>type, content, metadata</td><td>模型增量、工具调用、错误和结束事件。</td></tr><tr><td><code>AgentSession</code></td><td>sessionId, workspaceId, userId, agent</td><td>一次请求的 Harness 会话句柄，不替代 SQLBot Chat。</td></tr></tbody></table></section>
+<section><h2>4. SiliconFlow 模型接口</h2><p>使用硅基流动的 OpenAI-compatible Chat Completions API。默认配置从环境变量读取，模型名称可替换，避免把具体模型版本写死在业务代码中。</p><pre><code>SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
+SILICONFLOW_API_KEY=replace-me
+SILICONFLOW_MODEL=deepseek-ai/DeepSeek-V3</code></pre><p>请求由 Java 侧统一封装，AgentScope 只接收模型抽象。未配置 API Key 时，接口返回可识别的配置错误，不发起外部请求。</p></section>
+<section><h2>5. 后续兼容接口</h2><table><thead><tr><th>接口</th><th>用途</th><th>阶段</th></tr></thead><tbody><tr><td><code>POST /api/v1/chat/start</code></td><td>创建会话</td><td>P5</td></tr><tr><td><code>GET /api/v1/chat/{chatId}</code></td><td>读取会话和记录</td><td>P5</td></tr><tr><td><code>POST /api/v1/mcp/mcp_start</code></td><td>MCP 创建会话</td><td>P8</td></tr><tr><td><code>POST /api/v1/mcp/mcp_question</code></td><td>MCP 问数</td><td>P8</td></tr><tr><td><code>POST /api/v1/datasource</code></td><td>数据源配置</td><td>P3</td></tr></tbody></table></section>
+<section><h2>6. 安全约束</h2><ul><li>当前 MVP 不保存真实数据库密码和原始 Token 到 Agent Memory。</li><li>后续查询工具只接受 <code>ValidatedSql</code>，不能直接执行模型返回的字符串。</li><li>所有工具必须携带 <code>RuntimeContext</code>，按 workspaceId 和 userId 做授权。</li><li>模型响应、工具参数和最终 SQL 都应写入可审计事件。</li></ul><div class="note danger"><strong>禁止：</strong>把 SQLBot 的最终权限判断交给 Harness 或模型。Harness 的 Tool Permission 只能作为辅助防线。</div></section>
+</main><footer>SQLBot Java 改造规划 · 接口文档</footer>
+</body></html>
