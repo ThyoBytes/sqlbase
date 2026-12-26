@@ -49,12 +49,12 @@ public class HarnessAgentRuntime implements AgentRuntime {
 
     @Override
     public void pause(AgentSession session) {
-        // Harness session persistence is enabled in the next batch.
+        throw new UnsupportedOperationException("Harness session pause is not enabled in this batch");
     }
 
     @Override
     public void resume(AgentSession session) {
-        // The Harness session is recovered by its configured state store in the next batch.
+        throw new UnsupportedOperationException("Harness session resume is not enabled in this batch");
     }
 
     /** 使用固定长度摘要作为目录名，避免路径穿越、长度过大和规范化碰撞。 */

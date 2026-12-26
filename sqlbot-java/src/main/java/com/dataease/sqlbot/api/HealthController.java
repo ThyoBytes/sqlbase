@@ -7,7 +7,7 @@ import java.util.Map;
 
 @RestController
 public class HealthController {
-    /** 基础存活检查；依赖检查会在 Docker/数据库批次补充。 */
+    /** 进程存活检查；数据库 readiness 由 Spring Boot Actuator 负责。 */
     @GetMapping("/health")
     public Map<String, String> health() {
         return Map.of("status", "UP", "service", "sqlbot-java");

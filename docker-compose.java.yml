@@ -8,11 +8,11 @@ services:
       POSTGRES_USER: sqlbot
       POSTGRES_PASSWORD: ${SQLBOT_PG_PASSWORD:-sqlbot}
     ports:
-      - "5433:5432"
+      - "${SQLBOT_PG_PORT:-5433}:5432"
     volumes:
       - sqlbot-java-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sqlbot -d sqlbot"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,7 +22,7 @@ services:
     container_name: sqlbot-java-redis
     restart: unless-stopped
     ports:
-      - "6380:6379"
+      - "${SQLBOT_REDIS_PORT:-6380}:6379"
     volumes:
       - sqlbot-java-redis:/data
     healthcheck:
@@ -51,7 +51,7 @@ services:
       SILICONFLOW_MODEL: ${SILICONFLOW_MODEL:-deepseek-ai/DeepSeek-V3}
       SQLBOT_MVP_DEV_KEY: ${SQLBOT_MVP_DEV_KEY:-}
     ports:
-      - "8080:8080"
+      - "${SQLBOT_APP_PORT:-8080}:8080"
 
 volumes:
   sqlbot-java-postgres:

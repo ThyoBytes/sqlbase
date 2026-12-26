@@ -19,8 +19,12 @@ public class RuntimeContextResolver {
      * 将 MVP 请求头转换成 SQLBot 运行上下文。
      * 完整 JWT 和工作空间成员校验会在认证批次实现；当前阶段拒绝匿名请求。
      */
-    public RuntimeContext resolve(String userId, String workspaceId, String mvpKey, QuestionRequest request) {
+    public RuntimeContext resolve(String requestId, String userId, String workspaceId, String mvpKey,
+                                  QuestionRequest request) {
         try {
+            if (requestId == null || requestId.isBlank()) {
+                requestId = UUID.randomUUID().toString();
+            }
             if (securityProperties.getDevKey() == null || securityProperties.getDevKey().isBlank()
                     || mvpKey == null || !securityProperties.getDevKey().equals(mvpKey)) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "invalid MVP request key");
@@ -30,10 +34,15 @@ public class RuntimeContextResolver {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "MVP request context is incomplete");
             }
+            long parsedUserId = Long.parseLong(userId);
+            long parsedWorkspaceId = Long.parseLong(workspaceId);
+            if (parsedUserId <= 0 || parsedWorkspaceId <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user or workspace id");
+            }
             return new RuntimeContext(
-                    UUID.randomUUID().toString(),
-                    Long.valueOf(userId),
-                    Long.valueOf(workspaceId),
+                    requestId,
+                    parsedUserId,
+                    parsedWorkspaceId,
                     request.chatId(),
                     request.datasourceId());
         } catch (NumberFormatException error) {

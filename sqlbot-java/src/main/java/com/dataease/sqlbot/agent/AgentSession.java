@@ -19,7 +19,8 @@ public final class AgentSession implements AutoCloseable {
 
     public String sessionId() { return sessionId; }
     public RuntimeContext context() { return context; }
-    public HarnessAgent agent() { return agent; }
+    /** 仅允许同包的 Harness adapter 访问具体 Agent，避免 vendor 类型穿透业务接口。 */
+    HarnessAgent agent() { return agent; }
 
     @Override
     public void close() {

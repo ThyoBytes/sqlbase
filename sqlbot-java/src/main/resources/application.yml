@@ -9,15 +9,26 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:sqlbot}
     password: ${SPRING_DATASOURCE_PASSWORD:sqlbot}
   flyway:
-    enabled: false
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
 
 sqlbot:
+  question:
+    timeout-seconds: ${SQLBOT_QUESTION_TIMEOUT_SECONDS:120}
   mvp:
     dev-key: ${SQLBOT_MVP_DEV_KEY:}
   siliconflow:

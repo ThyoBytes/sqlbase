@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLBot Java Batch 1 Review</title>
+<style>:root{--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#5f6b7a;--line:#dce4ef;--blue:#1f6feb;--red:#b42318;--green:#13795b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif}.wrap{width:min(1150px,calc(100% - 32px));margin:auto}header{padding:42px 0 28px;background:linear-gradient(135deg,#102a56,#1f6feb);color:#fff}h1{margin:0 0 6px}header p{margin:0;color:#dbeafe}main{padding:25px 0 55px}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}h2{margin:0 0 10px;font-size:21px}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid var(--line)}th{background:#f5f8fc}.high{color:var(--red);font-weight:700}.fixed{color:var(--green);font-weight:700}.muted{color:var(--muted)}code{background:#eef2f7;border-radius:4px;padding:2px 5px}footer{text-align:center;color:var(--muted);padding:20px}</style>
+</head>
+<body><header><div class="wrap"><h1>SQLBot Java Batch 1 Review</h1><p>四个只读审查代理对工程、数据库、API/安全和 Docker 改动的复核汇总。</p></div></header>
+<main class="wrap">
+<section><h2>审查门禁</h2><p>四个代理均未修改文件。数据库代理第一次启动因 429 失败，重试后补齐；Docker 代理第一次启动因 429 失败，重试后补齐。未将失败尝试当作通过。</p><p><strong>总体建议：</strong>Batch 1 评分约 7.0/10，修复高置信度 P1 后验收。</p></section>
+<section><h2>问题与处理</h2><table><thead><tr><th>领域</th><th>严重度/置信度</th><th>问题</th><th>主代理处理</th></tr></thead><tbody>
+<tr><td>架构</td><td class="high">P1 · 0.98</td><td><code>AgentSession</code> 对外暴露 Harness vendor 类型。</td><td class="fixed">改为包内可见的 Agent getter，公共会话只保留 SQLBot 抽象。</td></tr>
+<tr><td>架构</td><td class="high">P1 · 0.95</td><td>问数流没有总超时，长连接可能无限占用 Agent。</td><td class="fixed">增加 <code>SQLBOT_QUESTION_TIMEOUT_SECONDS</code>，超时返回固定 SSE error，<code>doFinally</code> 关闭会话。</td></tr>
+<tr><td>API/安全</td><td class="high">P1 · 0.98</td><td>同步执行异常可能绕过资源关闭。</td><td class="fixed">使用 <code>Flux.defer</code> 包裹 Agent 执行，并统一在流结束时关闭 Session。</td></tr>
+<tr><td>API/安全</td><td>P1 · 0.96</td><td>HTTP 错误可能回显 <code>ResponseStatusException.reason</code>。</td><td class="fixed">按状态码映射固定错误码和消息，并记录脱敏 requestId/异常类型。</td></tr>
+<tr><td>数据库</td><td class="high">P1 · 0.98</td><td><code>baseline-on-migrate</code> 可能跳过 V1 schema。</td><td class="fixed">移除自动 baseline，V1 初始迁移在空库中明确执行。</td></tr>
+<tr><td>数据库</td><td>P2 · 0.94</td><td><code>IF NOT EXISTS</code> 可能掩盖 schema 漂移。</td><td class="fixed">初始表和索引改为普通 CREATE，冲突时 fail-fast。</td></tr>
+<tr><td>Docker</td><td class="high">P1 · 0.98</td><td>宿主机端口在 Windows 保留范围时无法启动。</td><td class="fixed">应用、PostgreSQL、Redis 宿主端口均可通过环境变量覆盖，并在文档说明 18080 方案。</td></tr>
+<tr><td>Docker</td><td>P2 · 0.95</td><td>构建上下文会包含本地 target。</td><td class="fixed">增加 <code>sqlbot-java/.dockerignore</code>。</td></tr>
+</tbody></table></section>
+<section><h2>保留问题</h2><ul><li>完整 JWT、工作空间成员权限、SQL AST 安全和真实数据源工具仍未实现。</li><li>Agent 工具/错误/完成事件的完整审计映射列入后续批次。</li><li>SiliconFlow URL allowlist、生产密钥强制和 Redis 认证列入安全增强批次。</li><li>本次不宣称真实模型调用或真实业务数据查询已通过。</li></ul></section>
+<section><h2>验收证据</h2><ul><li><code>mvn -q -DskipTests clean package</code>：通过。</li><li><code>docker compose -f docker-compose.java.yml config --quiet</code>：通过。</li><li>源码新增中文注释，未加入 API Key、密码或构建产物。</li><li>Docker 运行验证依赖当前 Docker daemon 状态；历史 Batch 0 已在宿主 18080 映射下验证健康。</li></ul></section>
+</main><footer>SQLBot Java 改造规划 · Batch 1 Review</footer></body></html>
